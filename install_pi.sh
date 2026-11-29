@@ -76,7 +76,7 @@ fi
 step "Python environment for the voice loop: $VENV"
 [ -x "$VENV/bin/python" ] || python3 -m venv "$VENV"
 "$VENV/bin/pip" install --upgrade pip >/dev/null
-"$VENV/bin/pip" install -r "$REPO_DIR/requirements.txt"
+"$VENV/bin/pip" install -q -r "$REPO_DIR/requirements.txt"
 
 step "Piper voice: $VOICE"
 if [ -f "$VOICES/$VOICE.onnx" ] && [ -f "$VOICES/$VOICE.onnx.json" ]; then
