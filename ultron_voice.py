@@ -209,6 +209,24 @@ def stream_reply(url, messages, temperature, max_tokens):
                 yield piece
 
 
+def warm_up(url, system):
+    """Have llama-server read the system prompt now, so the first reply doesn't wait for it.
+
+    The server keeps what it has read (its prompt cache), and every request starts
+    with the same system prompt: here the first question then needed 9 tokens of
+    prompt reading instead of 191 (an estimated 15-30 seconds on a Pi 4). Runs while
+    speech recognition loads; failures don't matter.
+    """
+    body = json.dumps({"messages": [{"role": "system", "content": system}, {"role": "user", "content": "hi"}],
+                       "max_tokens": 1, "temperature": 0}).encode()
+    req = urllib.request.Request(url.rstrip("/") + "/v1/chat/completions", body, {"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            r.read()
+    except (urllib.error.URLError, OSError):
+        pass
+
+
 SENTENCE = re.compile(r"(.+?[.!?…]+[\"')\]]*)\s+", re.S)
 
 
@@ -277,6 +295,8 @@ def main():
                  f"--download-dir {Path(args.voice).parent} {Path(args.voice).stem}")
 
     system = (HERE / "SYSTEM_PROMPT.txt").read_text(encoding="utf-8").strip()
+    warming = threading.Thread(target=warm_up, args=(args.server, system), daemon=True)
+    warming.start()  # the server reads the system prompt while the voice and ears load
     print("Loading voice...", flush=True)
     speaker = Speaker(args.voice, args.effect, args.slow, silent=args.no_voice, save_dir=args.save_audio)
     mic = ears = None
@@ -288,6 +308,7 @@ def main():
         noise = mic.calibrate()
         print(f"  noise level {noise:.4f}, speech threshold {mic.threshold:.4f}")
 
+    warming.join()
     history = []
     comedian = humour.Comedian()
 
