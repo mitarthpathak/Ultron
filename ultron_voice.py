@@ -41,6 +41,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import safety_net  # noqa: E402
+import ultron_facts  # noqa: E402
 
 RATE = 16000  # Hz, what the speech recognizer expects
 BLOCK = 480  # samples per microphone block: 30 ms
@@ -310,6 +311,12 @@ def main():
                 print(f"You: {text}   ({time.time() - t:.1f}s to transcribe)")
             if not text:
                 continue
+            answer = ultron_facts.direct_answer(text)
+            if answer:  # a bare sum: the calculator answers, because the model gets sums wrong
+                print(f"Ultron: {answer}")
+                speaker.say(answer)
+                history += [{"role": "user", "content": text}, {"role": "assistant", "content": answer}]
+                continue
 
             crisis = safety_net.crisis_message(text, args.crisis_line)
             if crisis:
@@ -320,6 +327,9 @@ def main():
             else:
                 messages = ([{"role": "system", "content": system}] + history[-2 * args.memory:]
                             + [{"role": "user", "content": text}])
+                facts = ultron_facts.facts_for(text)
+                if facts:  # the time, a sum, its own body: true facts, just before the question
+                    messages.insert(-1, {"role": "system", "content": facts})
                 print("Ultron: ", end="", flush=True)
                 parts, t = [], time.time()
                 for sentence in sentences(stream_reply(args.server, messages, args.temperature, args.max_tokens)):

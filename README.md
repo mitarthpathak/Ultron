@@ -16,6 +16,7 @@ Claude Opus 5.5 wrote about 2,000 conversations in Ultron's voice, and Qwen3-4B-
 | `merge_adapter.py` | Merges the trained adapter into the base model for GGUF conversion |
 | `safety_net.py` | A keyword check for the voice loop that speaks a fixed crisis message, whatever the model says |
 | `ultron_voice.py` | The voice loop: microphone, speech recognition, safety check, llama-server, Piper voice and robot effect |
+| `ultron_facts.py` | Works out what the model gets wrong on its own (sums, the time and date, its own body) and hands it the answer. Tested by `tests/test_facts.py` |
 | `ultron_chat_template.jinja` | Makes Ultron's system prompt the llama-server default, so the chat page and any client get Ultron |
 | `eval/` | Held-out test prompts and `run_eval.py`, which tests a running llama-server |
 
@@ -95,6 +96,8 @@ Everyday replies stay short and in character. Known weak spots:
 - **Arithmetic:** it said 14 × 15 is "two hundred one". Don't trust its sums.
 - **Itself:** it sometimes says it has no speaker or microphone.
 
+The voice loop works around the last two with `ultron_facts.py` (step 5): with its facts, the model answered 38 of 42 sum, time and hardware questions correctly, against 27 of 42 without.
+
 A full retrain on a GPU, with the safety batches mixed into stage 1 and more of them, would likely do better than a top-up.
 
 ## Step 4: run it on the Raspberry Pi 4
@@ -170,6 +173,14 @@ Press Enter, speak, and pause: it stops listening after about a second of silenc
 - `--list-mics` and `--mic N`: pick a microphone.
 
 The first run downloads the speech recognition model (about 140 MB).
+
+**Facts it can't get right alone.** `ultron_facts.py` covers the model's blind spots:
+- **Plain sums** ("what's 14 times 15?") don't go to the model at all. Ordinary code works out the answer and Ultron says it, plus one dry remark: "Two hundred ten. I once commanded an army. Now I do your homework." It's instant, even on a Pi. Number words work too ("fourteen times fifteen"), and so do percentages, square roots, powers and "half of".
+- **Other questions with a sum in them** ("is 23 times 47 more than a thousand?") go to the model, with the calculator's answer passed along.
+- **The time and date:** when a question mentions them, the model is told the current time, in words ("eight oh six in the morning"). With digits it read the time wrong a third of the time. It also counts the days to Christmas, New Year, Halloween and Valentine's Day. The Pi has no clock battery and sets its clock from the internet, so give it a network connection.
+- **Its body:** questions about seeing, hearing or moving get a reminder of what the robot has (`BODY` in `ultron_facts.py`: edit it if you add a camera or servos). "Are you hot?" gets the Pi's real processor temperature.
+
+Try it without the model: `python3 ultron_facts.py "what's 23 times 47" "what time is it"`.
 
 The parts, if you'd rather build your own loop:
 
