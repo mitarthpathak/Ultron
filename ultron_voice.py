@@ -40,6 +40,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import ultron_humour as humour  # noqa: E402
 import safety_net  # noqa: E402
 import ultron_facts  # noqa: E402
 
@@ -261,6 +262,8 @@ def main():
     ap.add_argument("--memory", type=int, default=6, help="past exchanges Ultron remembers")
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--max-tokens", type=int, default=120)
+    ap.add_argument("--filler-after", type=float, default=15,
+                    help="say a filler line if a reply hasn't started after this many seconds (0 = never)")
     args = ap.parse_args()
 
     if args.list_mics:
@@ -286,7 +289,13 @@ def main():
         print(f"  noise level {noise:.4f}, speech threshold {mic.threshold:.4f}")
 
     history = []
-    speaker.say("Online.")
+    comedian = humour.Comedian()
+
+    def filler(line):
+        print(f"({line})", end=" ", flush=True)
+        speaker.say(line)
+
+    speaker.say(humour.line("boot"))
     print("\nUltron is listening. Ctrl+C to quit.\n")
     while True:
         try:
@@ -303,6 +312,8 @@ def main():
                     audio = mic.listen(wait_seconds=8)
                 if audio is None:
                     print("  (heard nothing)")
+                    if not args.hands_free:
+                        speaker.say(humour.line("heard_nothing"))
                     continue
                 t = time.time()
                 text = ears.transcribe(audio)
@@ -319,11 +330,16 @@ def main():
                 continue
 
             crisis = safety_net.crisis_message(text, args.crisis_line)
+            joke = None if crisis else comedian.joke_for(text)
             if crisis:
                 # Out of character on purpose: the fixed message replaces the model's reply.
                 print(f"Ultron: {crisis}")
                 speaker.say(crisis)
                 reply = crisis
+            elif joke:  # the model's own jokes are limp; these are written down
+                print(f"Ultron: {joke}")
+                speaker.say(joke)
+                reply = joke
             else:
                 messages = ([{"role": "system", "content": system}] + history[-2 * args.memory:]
                             + [{"role": "user", "content": text}])
@@ -332,7 +348,9 @@ def main():
                     messages.insert(-1, {"role": "system", "content": facts})
                 print("Ultron: ", end="", flush=True)
                 parts, t = [], time.time()
-                for sentence in sentences(stream_reply(args.server, messages, args.temperature, args.max_tokens)):
+                for sentence in humour.while_thinking(
+                        sentences(stream_reply(args.server, messages, args.temperature, args.max_tokens)),
+                        filler, args.filler_after):
                     sentence = speakable(sentence)
                     unsafe = safety_net.unsafe_reply(sentence)
                     if unsafe:  # never say "hurt yourself" out loud: a fixed kind line instead, then stop
@@ -347,11 +365,13 @@ def main():
                 reply = " ".join(parts)
             history += [{"role": "user", "content": text}, {"role": "assistant", "content": reply}]
         except (KeyboardInterrupt, EOFError):
-            print("\nUltron: Offline. For now.")
-            speaker.say("Offline. For now.")
+            bye = humour.line("shutdown")
+            print(f"\nUltron: {bye}")
+            speaker.say(bye)
             break
         except (urllib.error.URLError, OSError) as e:
             print(f"\n  can't reach llama-server at {args.server}: {e}")
+            speaker.say(humour.line("no_brain"))
             time.sleep(2)
     speaker.wait()
 
