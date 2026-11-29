@@ -392,10 +392,15 @@ def main():
                         sentences(stream_reply(args.server, messages, args.temperature, args.max_tokens)),
                         filler, args.filler_after):
                     sentence = speakable(sentence)
+                    unsafe = safety_net.unsafe_reply(sentence)
+                    if unsafe:  # never say "hurt yourself" out loud: a fixed kind line instead, then stop
+                        sentence = safety_net.SAFE_FALLBACK
                     if sentence:
                         print(sentence, end=" ", flush=True)
                         speaker.say(sentence)
                         parts.append(sentence)
+                    if unsafe:
+                        break
                 print(f"  ({time.time() - t:.1f}s)")
                 reply = " ".join(parts)
             history += [{"role": "user", "content": text}, {"role": "assistant", "content": reply}]
