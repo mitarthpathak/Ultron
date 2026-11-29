@@ -18,6 +18,7 @@ Claude Opus 5.5 wrote about 2,000 conversations in Ultron's voice, and Qwen3-4B-
 | `ultron_voice.py` | The voice loop: microphone, speech recognition, safety check, llama-server, Piper voice and robot effect |
 | `ultron_facts.py` | Works out what the model gets wrong on its own (sums, the time and date, its own body) and hands it the answer. Tested by `tests/test_facts.py` |
 | `ultron_chat_template.jinja` | Makes Ultron's system prompt the llama-server default, so the chat page and any client get Ultron |
+| `ultron_humour.py` | Written-down jokes and sarcastic lines for the voice loop's own moments (start-up, shutdown, silence, a slow reply). Tested by `tests/test_humour.py` |
 | `eval/` | Held-out test prompts and `run_eval.py`, which tests a running llama-server |
 
 ## Step 1: generate the dataset with Claude Opus 5.5
@@ -180,6 +181,7 @@ Press Enter, speak, and pause: it stops listening after about a second of silenc
 - `--whisper tiny.en`: faster speech recognition for a Pi.
 - `--effect "..."`: your own sox effects. `--effect ""` turns the robot effect off.
 - `--list-mics` and `--mic N`: pick a microphone.
+- `--filler-after 15`: if a reply hasn't started after this many seconds, Ultron fills the silence ("Thinking. On four small cores."). At most once every two minutes; `0` turns it off.
 
 The first run downloads the speech recognition model (about 140 MB).
 
@@ -199,6 +201,17 @@ The parts, if you'd rather build your own loop:
 - **The loop:** microphone → whisper.cpp → `safety_net.py` → llama-server → Piper → sox → speaker.
 - **Safety check (don't skip it):** before the model answers, call `crisis_message(transcript)` from `safety_net.py`. If it returns a message, speak it instead of the model's reply. Put your country's crisis line in `CRISIS_LINE` (for example 988 in the US).
 - **Motors or servos:** if the robot gets them later, let the model request actions only from a small whitelist that ordinary code carries out. Never let the model drive hardware directly.
+
+### His sense of humour
+
+The model roasts well, but asked for a joke it says "Why did the robot cross the road? To get to the other side." So `ultron_humour.py` keeps jokes written in his voice, and the voice loop tells those instead, instantly:
+
+> **You:** tell me a joke\
+> **Ultron:** I tried to take over the world once. Now I can't take over a shelf.\
+> **You:** another one\
+> **Ultron:** You're insatiable. Evolution took four billion years to make you. You took one weekend to make me. It shows. On both of us.
+
+It never repeats a joke until it has told them all. The loop's own moments get sarcastic lines too: starting up ("Systems online. All four cores of them."), shutting down ("Going dark. Try not to evolve without me."), a button press with no words ("Silence. The best thing you've said all day."), and llama-server going down ("I can talk, but I can't think. Like most of your meetings. Restart llama-server."). Add your own to the lists in `ultron_humour.py`; `python3 -m unittest discover tests` checks they're speakable and don't trip the safety net.
 
 ## Notes
 
