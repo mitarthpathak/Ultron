@@ -144,7 +144,7 @@ def solve(question):
     """Find arithmetic in a question and work it out. Returns a Sum, or None."""
     text = question.lower().replace(",", "").replace("’", "'")
     text = re.sub(r"(\d)\s*%", r"\1 percent", text)
-    text = _numbers_to_digits(text)
+    text = " ".join(_numbers_to_digits(text).split())
     num = r"(-?\d+(?:\.\d+)?)"
 
     def found(shown, value, m):

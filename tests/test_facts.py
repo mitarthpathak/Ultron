@@ -25,7 +25,8 @@ class Calculator(unittest.TestCase):
             "whats 3 + 4 * 2": "3 + 4 × 2 = 11", "whats 10 / 4": "10 ÷ 4 = 2.5", "whats 9 minus 12": "9 − 12 = -3",
             "whats a hundred and one times three": "101 × 3 = 303", "What is 1,250 times 4?": "1250 × 4 = 5000",
             "whats the square root of 144": "the square root of 144 = 12", "what's 15% of 80": "15 percent of 80 = 12",
-            "whats half of 50": "half of 50 = 25", "whats 7 divided by 0": "7 ÷ 0 has no answer",
+            "whats half of 50": "half of 50 = 25", "whats fifteen percent of eighty": "15 percent of 80 = 12",
+            "whats twelve squared": "12 ^ 2 = 144", "square root of eighty one": "the square root of 81 = 9", "whats 7 divided by 0": "7 ÷ 0 has no answer",
         }
         for question, want in cases.items():
             with self.subTest(question=question):
