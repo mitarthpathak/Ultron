@@ -131,13 +131,22 @@ git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp
 cmake -B build && cmake --build build --config Release -j4
 ```
 ```bash
-./build/bin/llama-server -m ~/ultron-q4_k_m.gguf --chat-template-file ~/Ultron/ultron_chat_template.jinja -c 2048 -t 4 --port 8080
+./build/bin/llama-server -m ~/ultron-q4_k_m.gguf --chat-template-file ~/Ultron/ultron_chat_template.jinja -c 2048 -t 4 -np 1 -fa on -ctk q8_0 -ctv q8_0 --cache-ram 0 --cache-reuse 32 --port 8080
 ```
 
 That serves a chat page at `http://localhost:8080` and an OpenAI-compatible API at `http://localhost:8080/v1/chat/completions`. **Keep `--chat-template-file`:** the model only acts as Ultron when `SYSTEM_PROMPT.txt` comes with the messages, and the chat page sends no system prompt. `ultron_chat_template.jinja` makes Ultron's prompt the default. Without it, the model says it's Qwen. It assumes this repository is cloned to `~/Ultron`. To check the model on your own board, run `python3 eval/run_eval.py --samples 1` (it takes a while on a Pi).
 
+The other flags are for speed and memory on a Pi. They were measured on 4 x86 cores; the gains on a Pi should be similar or larger, but measure on your own board:
+- `-np 1`: one conversation at a time, so the server keeps the whole context and cache for it.
+- `--cache-reuse 32`: the voice loop remembers the last 6 exchanges. Once it starts forgetting the oldest one, the start of every prompt changes, and without this flag the server reread about 200 tokens every turn (3–4 s here, likely 15–25 s on a Pi 4). With it, about 15.
+- `-fa on`: flash attention, about 18% faster at reading prompts and 11% faster at writing.
+- `-ctk q8_0 -ctv q8_0`: an 8-bit attention cache: 153 MB instead of 288 MB at this context, at the same speed.
+- `--cache-ram 0`: newer llama-server versions keep up to 8 GB of old prompt caches in RAM by default, which a 4 GB Pi doesn't have.
+
 **What to expect for speed:** on the 4 x86 cores it was tested on, it generated about 8 tokens per second. A Pi 4 is much slower: it's limited by memory bandwidth, so plan for roughly 1–2 words per second. A two-sentence reply takes about 20–40 seconds. That's an estimate; measure on your own board. Ways to speed it up:
-- Speak each sentence as soon as it's generated, instead of waiting for the full reply.
+- Speak each sentence as soon as it's generated, instead of waiting for the full reply. `ultron_voice.py` does this.
+- Have the server read the system prompt before the first question. `ultron_voice.py` does this while speech recognition loads; after it, the first question needed 9 tokens of prompt reading instead of 191.
+- Use `--whisper tiny.en` for speech recognition, and set the CPU to full speed: `echo performance | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor` (until the next reboot).
 - Keep replies short; the dataset already teaches this.
 - Train a 1.5–2B model (for example Qwen3-1.7B) on the same dataset as a faster backup.
 - A Raspberry Pi 5 runs it roughly two to three times faster.
