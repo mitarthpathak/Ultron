@@ -18,6 +18,29 @@ Claude Opus 5.5 wrote about 2,000 conversations in Ultron's voice, and Qwen3-4B-
 | `ultron_voice.py` | The voice loop: microphone, speech recognition, safety check, llama-server, Piper voice and robot effect |
 | `ultron_chat_template.jinja` | Makes Ultron's system prompt the llama-server default, so the chat page and any client get Ultron |
 | `eval/` | Held-out test prompts and `run_eval.py`, which tests a running llama-server |
+| `install_pi.sh` | One-command setup on a Pi: packages, llama.cpp, the model (checksum-verified), the voice loop and a Piper voice. `--services` starts Ultron at every boot |
+| `systemd/` | The two boot services `install_pi.sh --services` installs: llama-server, and the voice loop in hands-free mode |
+| `requirements.txt`, `requirements-train.txt` | Python packages for the voice loop, and for training |
+| `tests/` | Unit tests: `python3 -m unittest discover tests`. GitHub runs them on every push (`.github/workflows/tests.yml`) |
+
+## Quick start
+
+On a Raspberry Pi 4 or 5 with 64-bit Raspberry Pi OS, a microphone and a speaker:
+
+```bash
+git clone --branch main https://github.com/mitarthpathak/Ultron ~/Ultron
+```
+```bash
+cd ~/Ultron && CRISIS_LINE="988" ./install_pi.sh --services
+```
+
+Use your own country's crisis line, written the way it should be spoken (988 is the US; India's is "Tele MANAS on one four four one six"). The script installs everything, about 3 GB with the model, and starts Ultron now and at every boot, listening hands-free. Running it again updates llama.cpp and skips what's done. Without `--services` it only installs, and prints the commands to start him by hand.
+
+- Watch what he hears and says: `journalctl --user -u ultron-voice -f`
+- Stop him: `systemctl --user stop ultron-voice ultron-llama` (`disable` instead of `stop` to keep him off after a reboot)
+- Change the crisis line later: edit `~/.config/ultron.env`, then `systemctl --user restart ultron-voice`
+
+The steps below explain each piece, and how the model was made.
 
 ## Step 1: generate the dataset with Claude Opus 5.5
 
@@ -116,7 +139,7 @@ cd ~ && sha256sum -c ~/ultron-model/ultron-q4_k_m.gguf.sha256
 It should print `ultron-q4_k_m.gguf: OK`. Then clone this repository too, for the chat template, `safety_net.py` and the tests:
 
 ```bash
-git clone --branch claude/keen-faraday-dkyeds https://github.com/mitarthpathak/Ultron ~/Ultron
+git clone --branch main https://github.com/mitarthpathak/Ultron ~/Ultron
 ```
 
 Build llama.cpp and start the server:
@@ -150,7 +173,7 @@ That serves a chat page at `http://localhost:8080` and an OpenAI-compatible API 
 sudo apt install -y sox libsox-fmt-all libportaudio2 python3-venv
 ```
 ```bash
-python3 -m venv ~/ultron-venv && ~/ultron-venv/bin/pip install faster-whisper sounddevice numpy piper-tts
+python3 -m venv ~/ultron-venv && ~/ultron-venv/bin/pip install -r ~/Ultron/requirements.txt
 ```
 ```bash
 mkdir -p ~/ultron-voices && ~/ultron-venv/bin/python -m piper.download_voices --download-dir ~/ultron-voices en_US-ryan-medium
@@ -165,6 +188,7 @@ Start llama-server (step 4) in one terminal, then run this in another:
 Press Enter, speak, and pause: it stops listening after about a second of silence. Ctrl+C quits. Use your own country's crisis line, written the way it should be spoken (that one is India's). Other options:
 - `--text`: type instead of speaking, to test without a microphone.
 - `--hands-free`: no Enter key. It listens whenever Ultron isn't talking.
+- `--wait 900`: wait up to 900 seconds for llama-server to load the model instead of quitting (the boot service uses this). The crisis line can also come from the `ULTRON_CRISIS_LINE` environment variable.
 - `--whisper tiny.en`: faster speech recognition for a Pi.
 - `--effect "..."`: your own sox effects. `--effect ""` turns the robot effect off.
 - `--list-mics` and `--mic N`: pick a microphone.
