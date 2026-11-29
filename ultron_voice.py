@@ -24,7 +24,9 @@ Ultron speaks each sentence as soon as it is written. Ctrl+C quits.
 The first run downloads the speech recognition model (about 140 MB for base.en).
 """
 import argparse
+import http.client
 import json
+import os
 import queue
 import re
 import shutil
@@ -257,11 +259,27 @@ def server_ok(url):
         return False
 
 
+def wait_for_server(url, seconds, poll=3.0):
+    """True once llama-server answers. It returns 503 while loading the model, which takes a minute on a Pi."""
+    deadline = time.monotonic() + seconds
+    told = False
+    while not server_ok(url):
+        if time.monotonic() >= deadline:
+            return False
+        if not told:
+            print(f"Waiting for llama-server at {url} to load the model...", flush=True)
+            told = True
+        time.sleep(poll)
+    return True
+
+
 # ---------------------------------------------------------------- main loop
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--server", default="http://localhost:8080", help="llama-server address")
+    ap.add_argument("--wait", type=float, default=0, metavar="SECONDS",
+                    help="wait this long for llama-server to load the model (for starting at boot)")
     ap.add_argument("--text", action="store_true", help="type instead of speaking")
     ap.add_argument("--hands-free", action="store_true", help="listen whenever Ultron isn't talking")
     ap.add_argument("--voice", default=str(Path.home() / "ultron-voices" / "en_US-ryan-medium.onnx"),
@@ -275,8 +293,9 @@ def main():
     ap.add_argument("--language", default="en", help="spoken language for multilingual whisper models ('' = detect)")
     ap.add_argument("--mic", default=None, help="microphone number or name (see --list-mics)")
     ap.add_argument("--list-mics", action="store_true", help="list audio devices and exit")
-    ap.add_argument("--crisis-line", default=None,
-                    help="spoken in the safety message, e.g. 'Tele MANAS on one four four one six'")
+    ap.add_argument("--crisis-line", default=os.environ.get("ULTRON_CRISIS_LINE") or None,
+                    help="spoken in the safety message, e.g. 'Tele MANAS on one four four one six' "
+                         "(default: $ULTRON_CRISIS_LINE)")
     ap.add_argument("--memory", type=int, default=6, help="past exchanges Ultron remembers")
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--max-tokens", type=int, default=120)
@@ -288,7 +307,7 @@ def main():
         import sounddevice as sd
         print(sd.query_devices())
         return
-    if not server_ok(args.server):
+    if not wait_for_server(args.server, args.wait):
         sys.exit(f"llama-server isn't answering at {args.server}. Start it first (README step 4).")
     if not args.no_voice and not Path(args.voice).exists():
         sys.exit(f"Voice not found: {args.voice}\nDownload it with:\n  {sys.executable} -m piper.download_voices "
@@ -385,7 +404,7 @@ def main():
             print(f"\nUltron: {bye}")
             speaker.say(bye)
             break
-        except (urllib.error.URLError, OSError) as e:
+        except (urllib.error.URLError, OSError, http.client.HTTPException, json.JSONDecodeError) as e:
             print(f"\n  can't reach llama-server at {args.server}: {e}")
             speaker.say(humour.line("no_brain"))
             time.sleep(2)
