@@ -44,6 +44,38 @@ Use your own country's crisis line, written the way it should be spoken (988 is 
 
 The steps below explain each piece, and how the model was made.
 
+## Run it on Ubuntu (VS Code)
+
+The easiest way to try Ultron on an ordinary Ubuntu PC or laptop. Open VS Code, then a terminal (**Terminal → New Terminal**), and paste these.
+
+**1. Install, once** (about 3 GB; 15–30 minutes the first time):
+
+```bash
+cd ~ && (git -C ~/Ultron pull origin main || git clone --branch main https://github.com/mitarthpathak/Ultron ~/Ultron) && cd ~/Ultron && CRISIS_LINE="988" ./install_pi.sh
+```
+
+Put your own country's crisis line in place of 988, written the way it should be spoken.
+
+**2. Start the brain.** Leave this terminal running:
+
+```bash
+~/llama.cpp/build/bin/llama-server -m ~/ultron-q4_k_m.gguf --chat-template-file ~/Ultron/ultron_chat_template.jinja -c 2048 -t $(nproc) -np 1 -fa on -ctk q8_0 -ctv q8_0 --cache-ram 0 --cache-reuse 32 --port 8080
+```
+
+Wait until it prints `server is listening`. Then open a second terminal (the **+** in the terminal panel) and pick one of these:
+
+| What | Command |
+|---|---|
+| Chat in the browser | open http://localhost:8080 |
+| Chat by typing, with his voice | `~/ultron-venv/bin/python ~/Ultron/ultron_voice.py --text` |
+| Chat by typing, no sound | `~/ultron-venv/bin/python ~/Ultron/ultron_voice.py --text --no-voice` |
+| Talk with the mic: press Enter, speak, pause | `~/ultron-venv/bin/python ~/Ultron/ultron_voice.py` |
+| Talk hands-free: he listens whenever he isn't talking | `~/ultron-venv/bin/python ~/Ultron/ultron_voice.py --hands-free` |
+| Pick a microphone | `~/ultron-venv/bin/python ~/Ultron/ultron_voice.py --list-mics`, then add `--mic N` |
+| Run the tests | `cd ~/Ultron && python3 -m unittest discover tests` |
+
+Ctrl+C stops either terminal. Next time, skip step 1: run step 2, then your pick. To update later, run step 1 again; it only redoes what changed.
+
 ## Step 1: generate the dataset with Claude Opus 5.5
 
 **Done.** All 50 batches are in `raw/`, and `check_dataset.py` kept all 2,000 conversations with no style warnings. If you edit or replace a batch, rebuild the split:
