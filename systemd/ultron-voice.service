@@ -4,7 +4,7 @@
 #   ULTRON_CRISIS_LINE="988"
 [Unit]
 Description=Desk Ultron: voice loop
-After=ultron-llama.service sound.target
+After=ultron-llama.service
 Wants=ultron-llama.service
 
 [Service]
