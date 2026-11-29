@@ -103,6 +103,7 @@ LINES = {
 _JOKE_REQUEST = re.compile(
     r"\b(tell|give|say|know|got|have|hear)\b.{0,20}\b(jokes?|puns?|something funny)\b|\bmake me (laugh|smile)\b"
     r"|\b(be|say something) funny\b|\bcheer me up with\b|^\W*(a )?jokes?\W*$|\bjoke time\b", re.I)
+_ON_A_TOPIC = re.compile(r"\b(jokes?|puns?|funny)\b.{0,12}\b(about|on|involving|with)\b", re.I)
 _ANOTHER = re.compile(r"\b(another|one more|again|more|next|encore)\b", re.I)
 
 _last = {}
@@ -125,7 +126,8 @@ class Comedian:
 
     def joke_for(self, text):
         """A joke if `text` asks for one (or for another, right after one), else None."""
-        asked = bool(_JOKE_REQUEST.search(text))
+        # "a joke about cats" needs a joke about cats: leave that one to the model
+        asked = bool(_JOKE_REQUEST.search(text)) and not _ON_A_TOPIC.search(text)
         again = self.just_joked and len(text.split()) <= 6 and bool(_ANOTHER.search(text))
         self.just_joked = asked or again
         if not self.just_joked:

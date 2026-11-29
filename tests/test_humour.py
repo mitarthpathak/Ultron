@@ -48,7 +48,8 @@ class Jokes(unittest.TestCase):
 
     def test_not_requests(self):
         for text in ["youre a joke", "this is no joke", "that was funny", "what time is it", "one more thing",
-                     "again with the attitude", "im not joking i need help"]:
+                     "again with the attitude", "im not joking i need help", "tell me a joke about cats",
+                     "do you know any jokes about programmers", "say something funny about my code"]:
             with self.subTest(text=text):
                 self.assertIsNone(humour.Comedian().joke_for(text))
 
