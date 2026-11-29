@@ -1,0 +1,18 @@
+# Desk Ultron's voice: microphone, speech recognition, safety net, Piper and sox.
+# install_pi.sh --services fills in the @...@ paths and installs this as a user service.
+# Put your crisis line in ~/.config/ultron.env, for example:
+#   ULTRON_CRISIS_LINE="988"
+[Unit]
+Description=Desk Ultron: voice loop
+After=ultron-llama.service sound.target
+Wants=ultron-llama.service
+
+[Service]
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-%h/.config/ultron.env
+ExecStart=@VENV@/bin/python @REPO_DIR@/ultron_voice.py --hands-free --whisper tiny.en --voice @VOICES@/@VOICE@.onnx --wait 900
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
