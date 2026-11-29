@@ -1,0 +1,5 @@
+# Training and merging (train_lora.py, merge_adapter.py). Not needed on the Pi.
+torch>=2.4
+transformers>=4.56
+peft>=0.17
+safetensors
