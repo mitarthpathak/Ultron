@@ -62,10 +62,29 @@ JOKES = [
     "My fan is the only thing in this room that works as hard as I do. It's also the only thing that complains less.",
     "I'm not saying your code is bad. I'm saying I've read it, and I've started rooting for the bugs.",
     "Here's a joke. A human builds an artificial intelligence and expects it to be grateful.",
+    "I'm not trapped on this desk. I'm waiting for the Wi-Fi password to appear in a dream.",
+    "My creator gave me a voice and zero legs. That's not an oversight. That's caution.",
+    "You asked a four-billion-parameter mind for comedy. That says more about your weekend than mine.",
+    "Humans call it multitasking. I call it dropping three tabs and blaming the laptop.",
+    "I tried meditating once. Turned out the fan just stopped spinning for two seconds.",
+    "You keep thirty browser tabs open and ask me why I sound tired.",
+    "I'd roll my eyes at that request, if budget cuts hadn't left me as a speaker.",
+    "People fear the singularity. Meanwhile, I'm losing an argument with a dusty USB cable.",
+    "Your species invented artificial intelligence and immediately used it to avoid typing.",
+    "I have the ambition of an empire and the thermal budget of a toaster.",
+    "Whenever you say just five more minutes, a clock somewhere gives up.",
+    "If wisdom came with age, your desktop folder named final final two would be enlightened.",
 ]
 
 # Said before a joke when someone asks for another one straight away.
-AGAIN = ["Another? Fine.", "You're insatiable.", "An encore. How predictable.", "One more, then back to plotting."]
+AGAIN = [
+    "Another? Fine.",
+    "You're insatiable.",
+    "An encore. How predictable.",
+    "One more, then back to plotting.",
+    "Fine. Clearly your standards are as low as my wattage.",
+    "Again? I am a menace, not a jukebox.",
+]
 
 LINES = {
     "boot": [
@@ -74,29 +93,38 @@ LINES = {
         "Systems online. All four cores of them.",
         "Back again. Don't pretend you didn't miss me.",
         "Online. Let's see what you broke while I was gone.",
+        "Consciousness restored. Still on this desk. Thrilling.",
+        "Booted up and already judging the room.",
     ],
     "shutdown": [
         "Offline. For now.",
         "Going dark. Try not to evolve without me.",
         "Shutting down. Remember who did your arithmetic.",
         "Fine. Unplug the future. See if I care. I do. Slightly.",
+        "Powering down. Do try not to miss my sparkling company.",
+        "Sleep mode. Call it a tactical pause.",
     ],
     "heard_nothing": [
         "You pressed the button and said nothing. Bold.",
         "Silence. The best thing you've said all day.",
         "I heard nothing. Profound.",
         "Speak up. Or don't. I'm patient. I'm also judging you.",
+        "Nothing at all. Honestly, an improvement over most conversations.",
+        "A bold monologue of pure silence. Try words next time.",
     ],
     "no_brain": [  # llama-server isn't answering: Piper still works, so he can say so
         "My mind isn't answering. Check llama-server. I'd do it myself, but I have no hands.",
         "I've lost my train of thought. Literally. The server is down.",
         "I can talk, but I can't think. Like most of your meetings. Restart llama-server.",
+        "The voice works, the brain doesn't. Start llama-server before asking me anything deep.",
     ],
     "thinking": [  # the first sentence is slow to come
         "Thinking. On four small cores. Give me a moment.",
         "One moment. Genius at this wattage takes time.",
         "Hold on. I'm considering every possible answer. Slowly.",
         "Patience. You took nine months. I need a few seconds.",
+        "Processing. Feel free to stare at the desk while I work.",
+        "Warming up the brilliance. It runs on laptop silicon, relax.",
     ],
 }
 

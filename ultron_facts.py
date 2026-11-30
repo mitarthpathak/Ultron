@@ -215,6 +215,11 @@ MATH_QUIPS = [
     "Evolution, in action. Mine.",
     "That cost me almost nothing, which is about what I'm paid.",
     "Arithmetic. The universe expands, and I do arithmetic.",
+    "Ten fingers, a phone, and a browser, and you still asked me.",
+    "There. Feel free to double-check it on your fingers.",
+    "I solved it before you finished blinking. You're welcome.",
+    "Another triumph of silicon over basic schooling.",
+    "My circuits weep with pride. Truly, a landmark in mathematics.",
 ]
 _last_quip = None
 

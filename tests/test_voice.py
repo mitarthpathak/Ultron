@@ -92,6 +92,104 @@ class CutUtterance(unittest.TestCase):
     def test_nobody_spoke(self):
         self.assertIsNone(v.cut_utterance(self.blocks((0.001, 100)), threshold=0.01, wait_blocks=50))
 
+    def test_custom_is_speech_overrides_rms(self):
+        # Loud background blocks (0.4 RMS) must not trigger speech if is_speech says False.
+        blocks = [np.full(v.BLOCK, 0.4, dtype=np.float32) for _ in range(50)]
+        flags = iter([False] * 15 + [True] * 10 + [False] * 25)
+        speech = v.cut_utterance(iter(blocks), threshold=0.01, silence_blocks=10, is_speech=lambda _: next(flags))
+        self.assertIsNotNone(speech)
+        self.assertEqual(len(speech), 10 + 10 + 10)
+
+
+@unittest.skipUnless(np, "needs numpy")
+class MicrophoneTests(unittest.TestCase):
+    def _make_mic(self, rec_audio=None, frames=(), vad_probs=()):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        class FakeStream:
+            def __init__(self):
+                self._frames = iter(frames)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                pass
+
+            def read(self, n):
+                return next(self._frames).reshape(n, 1), False
+
+        fake_sd = SimpleNamespace(
+            rec=lambda *a, **kw: rec_audio,
+            wait=lambda: None,
+            InputStream=lambda **kw: FakeStream(),
+        )
+        probs = iter(vad_probs)
+
+        class FakeSession:
+            def run(self, _names, feed):
+                self.last_feed = feed
+                p = next(probs, 0.0)
+                return np.array([[p]], dtype=np.float32), feed["h"], feed["c"]
+
+        fake_vad = SimpleNamespace(session=FakeSession()) if vad_probs else None
+        with mock.patch.dict(sys.modules, {"sounddevice": fake_sd}), \
+             mock.patch.object(v, "_load_vad", return_value=fake_vad):
+            return v.Microphone()
+
+    def test_calibrate_skips_startup_transient_and_caps_threshold(self):
+        settle = int(v.RATE * 0.5)
+        n = int(v.RATE * 1.0)
+        # Huge 0.5 startup pop during settle, then 0.3 DC-shifted noisy tail.
+        rec = np.concatenate([
+            np.full((settle, 1), 0.5, dtype=np.float32),
+            np.full((n, 1), 0.3, dtype=np.float32),
+        ])
+        mic = self._make_mic(rec_audio=rec)
+        noise = mic.calibrate(seconds=1.0)
+        self.assertAlmostEqual(noise, 0.0, places=4)
+        self.assertLessEqual(mic.threshold, 0.25)
+
+    def test_calibrate_caps_threshold_even_on_loud_ac_noise(self):
+        settle = int(v.RATE * 0.5)
+        n = int(v.RATE * 1.0)
+        t = np.arange(n, dtype=np.float32)
+        ac = (0.4 * np.sin(2 * np.pi * 100 * t / v.RATE)).reshape(n, 1).astype(np.float32)
+        rec = np.concatenate([np.zeros((settle, 1), dtype=np.float32), ac])
+        mic = self._make_mic(rec_audio=rec)
+        noise = mic.calibrate(seconds=1.0)
+        self.assertGreater(noise, 0.2)
+        self.assertEqual(mic.threshold, 0.25)
+
+    def test_listen_uses_vad_even_with_noisy_background(self):
+        noisy = np.full(v.VAD_BLOCK, 0.35, dtype=np.float32)
+        frames = [noisy] * 80
+        probs = [0.05] * 12 + [0.85] * 10 + [0.05] * 40
+        mic = self._make_mic(frames=frames, vad_probs=probs)
+        audio = mic.listen(wait_seconds=2)
+        self.assertIsNotNone(audio)
+        self.assertEqual(audio.ndim, 1)
+        self.assertEqual(audio.dtype, np.float32)
+
+    def test_listen_returns_none_when_vad_sees_no_speech(self):
+        noisy = np.full(v.VAD_BLOCK, 0.35, dtype=np.float32)
+        frames = [noisy] * 80
+        probs = [0.1] * 80
+        mic = self._make_mic(frames=frames, vad_probs=probs)
+        self.assertIsNone(mic.listen(wait_seconds=1))
+
+    def test_clean_audio_removes_dc_and_subsonic_rumble_preserving_speech(self):
+        t = np.arange(v.RATE, dtype=np.float32) / v.RATE
+        rumble = 0.3 + 0.25 * np.sin(2 * np.pi * 20 * t)
+        voice = 0.2 * np.sin(2 * np.pi * 400 * t)
+        cleaned = v._clean_audio((rumble + voice).astype(np.float32))
+        self.assertEqual(cleaned.dtype, np.float32)
+        self.assertLess(abs(float(np.mean(cleaned))), 0.01)
+        # 400 Hz tone survives while 20 Hz rumble + DC offset are heavily attenuated.
+        self.assertLess(float(np.sqrt(np.mean(v._clean_audio(rumble.astype(np.float32)) ** 2))), 0.03)
+        self.assertGreater(float(np.sqrt(np.mean(cleaned ** 2))), 0.12)
+
 
 class Server(unittest.TestCase):
     def test_stream_reply(self):
